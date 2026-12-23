@@ -1,12 +1,13 @@
 'use strict';
-// Chạy bộ test:  node tests/run.js [web|online|tên-file...]
+// Chạy bộ test:  node tests/run.js [web|online|pwa|tên-file...]
 //   web    : không cần gì thêm
 //   online : cần Firebase Emulator (npm run test:online tự bật)
+//   pwa    : gói PWA cài thật trên Chromium (npm run test:pwa; cần python3 để dựng / giải nén gói)
 const { spawnSync } = require('child_process');
 const fs = require('fs'), path = require('path');
 
 const args = process.argv.slice(2);
-const groups = { web: 'web', online: 'online' };
+const groups = { web: 'web', online: 'online', pwa: 'pwa' };
 let files = [];
 const want = args.length ? args : ['web'];
 for (const a of want) {
@@ -25,7 +26,7 @@ if (want.indexOf('online') >= 0 && !process.env.FIRESTORE_EMULATOR_HOST && !proc
 // Trình duyệt khác Chromium: bỏ các bài cần giao thức riêng của Chromium (cảm ứng thật qua CDP) và service worker
 const BROWSER = process.env.BROWSER || 'chromium';
 if (BROWSER !== 'chromium') {
-  const skip = /(touch|fuzz|pwa)\.test\.js$/;
+  const skip = /(touch|fuzz|pwa|install)\.test\.js$/;
   files.filter(function (f) { return skip.test(f); }).forEach(function (f) { console.log('SKIP  ' + path.basename(f) + ' (chỉ chạy trên Chromium)'); });
   files = files.filter(function (f) { return !skip.test(f); });
   console.log('Trình duyệt: ' + BROWSER);

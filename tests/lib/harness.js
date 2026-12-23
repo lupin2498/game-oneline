@@ -16,7 +16,7 @@ const HOOK = 'window.__dbg={snap:function(){var c=corridor(wy(dotY));return {st:
   'code:overCode,time:time,activeId:activeId};},run:function(code){return eval(code);}};';
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.css': 'text/css',
-  '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+  '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8' };
 
 function instrument(html) {
   if (!html.includes(HOOK_MARK)) throw new Error('index.html thiếu dấu ' + HOOK_MARK);
@@ -64,6 +64,34 @@ function serve(opts) {
     server.listen(opts.port || 0, '127.0.0.1', function () {
       const port = server.address().port;
       resolve({ port: port, url: 'http://127.0.0.1:' + port, hits: hits, overrides: overrides,
+        close: function () { return new Promise(function (r) { server.close(r); }); } });
+    });
+  });
+}
+
+// Máy chủ tĩnh cho MỘT THƯ MỤC bất kỳ, đặt dưới đường dẫn con `base` (vd '/ten-repo/' như GitHub Pages): dùng để chạy
+// gói PWA đã giải nén đúng như khi đưa lên mạng. Không gắn móc test. hits = mọi đường dẫn được hỏi, miss = các lần 404.
+function serveDir(dir, base) {
+  base = base || '/';
+  const hits = [], miss = [];
+  const server = http.createServer(function (req, res) {
+    let p = decodeURIComponent(req.url.split('?')[0]);
+    hits.push(p);
+    const send = function (code, type, body) { res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'max-age=600' }); res.end(body); };
+    if (p.indexOf(base) !== 0) { miss.push(p); return send(404, 'text/plain', 'not found'); }
+    p = '/' + p.slice(base.length);
+    if (p.slice(-1) === '/') p += 'index.html';
+    const file = path.join(dir, p);
+    if (!file.startsWith(dir + path.sep)) return send(403, 'text/plain', 'forbidden');
+    fs.readFile(file, function (err, buf) {
+      if (err) { miss.push(req.url); return send(404, 'text/plain', 'not found'); }
+      send(200, TYPES[path.extname(p)] || 'application/octet-stream', buf);
+    });
+  });
+  return new Promise(function (resolve) {
+    server.listen(0, '127.0.0.1', function () {
+      const origin = 'http://127.0.0.1:' + server.address().port;
+      resolve({ origin: origin, url: origin + base, hits: hits, miss: miss,
         close: function () { return new Promise(function (r) { server.close(r); }); } });
     });
   });
@@ -195,7 +223,7 @@ async function emulatorAddAccount(page) {
   throw new Error('Auth Emulator: không mở được form thêm tài khoản');
 }
 
-module.exports = { BROWSER, emulatorAddAccount, ROOT, OUT, serve, fileCopy, launch, newPage, suite, main, snap, run, instrument, emulatorConfig, zeroViewport, frameInfo };
+module.exports = { BROWSER, emulatorAddAccount, ROOT, OUT, serve, serveDir, fileCopy, launch, newPage, suite, main, snap, run, instrument, emulatorConfig, zeroViewport, frameInfo };
 
 // Xoá sạch dữ liệu Firebase Emulator (tài khoản + bảng điểm) trước mỗi file test online
 async function resetEmulators() {

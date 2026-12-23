@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cài đặt — Đường Kẻ Một Nét</title>
+<meta name="description" content="Cài game Đường Kẻ Một Nét lên màn hình chính: mở như một ứng dụng, chạy toàn màn hình, chơi được khi không có mạng.">
+<meta name="theme-color" content="#04060c">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Một Nét">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  /* Trang cài đặt của bản PWA (chỉ có ở bản web; app Android/iOS không dùng trang này).
+     Khoảng cách dùng margin thay cho flex-gap để chạy được trên iOS < 14.5 và trình duyệt cũ. */
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:#04060c;color:#e9f2ff;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;line-height:1.6;
+    -webkit-text-size-adjust:100%;text-size-adjust:100%}
+  body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  main{max-width:440px;margin:0 auto;padding:40px 22px 48px;text-align:center}
+  .icon{display:block;width:96px;height:96px;margin:0 auto 18px;border-radius:22px;box-shadow:0 12px 36px rgba(73,216,192,.25)}
+  h1{margin:0;font-size:26px;line-height:1.25;letter-spacing:1px}
+  h2{margin:0 0 10px;font-size:18px;line-height:1.35;color:#7dffd4}
+  p{margin:0}
+  .lead{margin-top:10px;font-size:15px;color:#b9c7d8}
+  .state{margin-top:28px;padding:22px 20px;border-radius:18px;background:rgba(125,255,212,.05);border:1px solid rgba(125,255,212,.18)}
+  .hide{display:none !important}
+  .note{margin-top:12px;font-size:13px;color:#9fb3c8}
+  ol{margin:0;padding:0 0 0 22px;text-align:left;font-size:15px}
+  ol li{margin-top:8px;padding-left:2px}
+  ol li:first-child{margin-top:0}
+  h3{margin:16px 0 6px;font-size:14px;text-align:left;color:#d9fff4}
+  h3:first-of-type{margin-top:0}
+  .how{text-align:left;font-size:14px;color:#cfdbe8}
+  .how + .how{margin-top:6px}
+  svg.ic{display:inline-block;vertical-align:-4px;margin:0 2px;color:#7dffd4}
+  button,a.btn{display:inline-block;max-width:100%;border:0;border-radius:99px;padding:14px 38px;font-family:inherit;font-size:17px;font-weight:700;
+    line-height:1.2;color:#04221c;text-decoration:none;cursor:pointer;-webkit-appearance:none;appearance:none;touch-action:manipulation;
+    background:linear-gradient(180deg,#a8ffe4,#49d8c0);box-shadow:0 8px 24px rgba(73,216,192,.3)}
+  button:active,a.btn:active{transform:translateY(1px)}
+  button[disabled]{opacity:.5;cursor:default}
+  button.ghost,a.ghost{padding:13px 26px;font-size:15px;background:rgba(125,255,212,.08);color:#d9fff4;
+    border:1px solid rgba(125,255,212,.35);box-shadow:none}
+  button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #7dffd4;outline-offset:3px}
+  input{display:block;width:100%;margin-top:12px;padding:10px 12px;border-radius:10px;border:1px solid rgba(125,255,212,.35);
+    background:#0a1424;color:#e9f2ff;font:inherit;font-size:13px;text-align:center}
+  .play{margin-top:24px}
+  .foot{margin-top:22px;font-size:12px;color:#7f93a8}
+  a{color:#7dffd4}
+  /* Hướng dẫn theo loại máy: không có JS thì hiện cả hai */
+  html.android .for-desktop, html.desktop .for-android{display:none}
+  html.ios .for-desktop{display:none}
+</style>
+</head>
+<body>
+<main>
+  <img class="icon" src="icons/icon-192.png" width="96" height="96" alt="">
+  <h1>Đường Kẻ Một Nét</h1>
+  <p class="lead">Cài game lên màn hình chính: mở như một ứng dụng, chạy toàn màn hình, chơi được cả khi không có mạng.</p>
+
+  <section id="sWait" class="state hide" aria-live="polite">
+    <p>Đang kiểm tra trình duyệt…</p>
+  </section>
+
+  <section id="sInstall" class="state hide">
+    <button id="bInstall" type="button">Cài đặt</button>
+    <p class="note">Trình duyệt sẽ hỏi lại một lần — chọn <b>Cài đặt</b> (Install).</p>
+    <p class="note for-desktop">Game chơi bằng ngón tay: muốn cài trên điện thoại, hãy mở chính link này bằng trình duyệt của điện thoại.</p>
+  </section>
+
+  <section id="sDone" class="state hide" aria-live="polite">
+    <h2>Đã cài xong</h2>
+    <p>Mở <b>Một Nét</b> từ màn hình chính hoặc danh sách ứng dụng.</p>
+  </section>
+
+  <section id="sIos" class="state hide">
+    <h2>Cài trên iPhone / iPad</h2>
+    <ol>
+      <li>Bấm nút <b>Chia sẻ</b>
+        <svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="hình vuông có mũi tên hướng lên"><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M7 11H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1"/></svg>
+        của trình duyệt (iOS mới: bấm nút <b>⋯</b> trước).</li>
+      <li>Kéo xuống, chọn <b>Thêm vào Màn hình chính</b> (Add to Home Screen).</li>
+      <li>Bấm <b>Thêm</b> (Add).</li>
+    </ol>
+    <p class="note" id="iosOther">Không thấy mục đó? Hãy mở trang này bằng <b>Safari</b> rồi làm lại.</p>
+  </section>
+
+  <section id="sInApp" class="state hide">
+    <h2>Hãy mở bằng trình duyệt</h2>
+    <p class="how">Bạn đang xem trang trong trình duyệt của một ứng dụng (Facebook, Zalo, Messenger…), nơi không cài được game.</p>
+    <p class="how">Bấm nút <b>⋯</b> hoặc <b>⋮</b> ở góc màn hình → <b>Mở bằng trình duyệt</b> (Open in browser / Safari / Chrome), rồi cài ở đó. Hoặc chép link và dán vào Safari / Chrome:</p>
+    <p class="note"><button id="bCopy" type="button" class="ghost">Chép link</button></p>
+    <input id="link" class="hide" type="text" readonly aria-label="Link trang cài đặt">
+  </section>
+
+  <!-- Hiện sẵn để máy tắt JavaScript vẫn đọc được cách cài; script sẽ đổi sang khung phù hợp -->
+  <section id="sManual" class="state">
+    <h2>Cài bằng menu của trình duyệt</h2>
+    <div class="for-android">
+      <h3>Điện thoại Android</h3>
+      <p class="how">Mở menu <b>⋮</b> của trình duyệt → <b>Cài đặt ứng dụng</b> hoặc <b>Thêm vào màn hình chính</b> (Install app / Add to Home screen).</p>
+    </div>
+    <div class="for-desktop">
+      <h3>Máy tính</h3>
+      <p class="how"><b>Chrome / Edge:</b> bấm biểu tượng cài đặt ở cuối thanh địa chỉ, hoặc menu <b>⋮</b> → <b>Cài đặt Đường Kẻ Một Nét</b>.</p>
+      <p class="how"><b>Safari trên Mac:</b> Tệp (File) → <b>Thêm vào Dock</b>.</p>
+      <p class="how"><b>Firefox trên máy tính</b> không cài được ứng dụng web — hãy dùng Chrome hoặc Edge.</p>
+      <p class="note">Game chơi bằng ngón tay: muốn cài trên điện thoại, hãy mở chính link này bằng trình duyệt của điện thoại.</p>
+    </div>
+    <p class="note">Đã cài rồi? Mở <b>Một Nét</b> từ màn hình chính hoặc danh sách ứng dụng.</p>
+  </section>
+
+  <p class="play"><a class="btn ghost" id="aPlay" href="index.html">Chơi ngay trên trình duyệt</a></p>
+  <p class="foot">Không cần tài khoản. Cài xong, game tự cập nhật khi có bản mới.</p>
+</main>
+<script>
+(function () {
+  'use strict';
+  function $(id) { return document.getElementById(id); }
+  var ua = navigator.userAgent || '';
+  var STATES = ['sWait', 'sInstall', 'sDone', 'sIos', 'sInApp', 'sManual'], cur = '';
+  function show(id) {
+    cur = id;
+    for (var i = 0; i < STATES.length; i++) $(STATES[i]).className = 'state' + (STATES[i] === id ? '' : ' hide');
+    try { console.log('[oneline] install state=' + id); } catch (e) {}      // mốc để chẩn đoán / test, như các mốc của game
+  }
+  function displayMode(q) { try { return !!(window.matchMedia && window.matchMedia('(display-mode: ' + q + ')').matches); } catch (e) { return false; } }
+
+  // Đang chạy như app đã cài (mở từ màn hình chính): vào thẳng game. Phòng khi máy lưu lối tắt tới trang này thay vì start_url.
+  if (navigator.standalone === true || displayMode('standalone') || displayMode('fullscreen') || displayMode('minimal-ui')) {
+    location.replace('index.html');
+    return;
+  }
+
+  // iPadOS tự xưng là máy Mac: nhận ra nhờ có màn cảm ứng
+  var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var isAndroid = /Android/i.test(ua);
+  // Trình duyệt nhúng trong app khác (Facebook, Messenger, Zalo, Instagram, TikTok, Line…; WebView của Android có "; wv)";
+  // trên iOS trình duyệt nhúng không có chữ "Safari/"): không có chức năng cài ứng dụng web
+  var inApp = /FBAN|FBAV|FB_IAB|Instagram|Zalo|MicroMessenger|Line\/|TikTok|musical_ly|Bytedance|Snapchat|; wv\)/i.test(ua) ||
+              (isIOS && !/Safari\//.test(ua));
+  document.documentElement.className = isAndroid ? 'android' : (isIOS ? 'ios' : 'desktop');
+
+  // Lưu sẵn game để vừa cài xong đã chơi được khi không có mạng
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
+  }
+
+  // Chrome, Edge, Samsung Internet…: trình duyệt báo "cài được" bằng sự kiện này; giữ lại để gọi khi người chơi bấm nút
+  var deferred = null, bInstall = $('bInstall');
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferred = e; bInstall.disabled = false;
+    if (!inApp && cur !== 'sDone') show('sInstall');
+  });
+  window.addEventListener('appinstalled', function () { deferred = null; show('sDone'); });
+  bInstall.addEventListener('click', function () {
+    if (!deferred) return;
+    var d = deferred; deferred = null; bInstall.disabled = true;      // mỗi sự kiện chỉ hỏi được một lần
+    try {
+      d.prompt();
+      d.userChoice.then(function (c) {
+        if (c && c.outcome === 'accepted') { show('sDone'); return; }
+        // Người chơi bấm huỷ: trình duyệt thường cho hỏi lại ngay (sự kiện mới bật nút lên); không thì chỉ cách cài bằng menu
+        setTimeout(function () { if (cur === 'sInstall' && !deferred) show('sManual'); }, 2500);
+      }, function () { show('sManual'); });
+    } catch (err) { show('sManual'); }
+  });
+
+  var bCopy = $('bCopy');
+  bCopy.addEventListener('click', function () {
+    var url = location.href, done = function () { bCopy.textContent = 'Đã chép link'; };
+    var byHand = function () {                                         // không chép tự động được: hiện link để chép tay
+      var box = $('link'); box.className = ''; box.value = url; box.focus(); box.select();
+      try { if (document.execCommand('copy')) done(); } catch (e) {}
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, byHand);
+    else byHand();
+  });
+
+  if (inApp) show('sInApp');
+  else if (isIOS) show('sIos');
+  else if (!('onbeforeinstallprompt' in window)) show('sManual');      // Firefox, Safari trên Mac…: cài bằng menu
+  else {
+    show('sWait');                                                     // chờ trình duyệt đánh giá xong (thường dưới 1 giây)
+    setTimeout(function () { if (cur === 'sWait') show('sManual'); }, 4000);
+  }
+})();
+</script>
+</body>
+</html>

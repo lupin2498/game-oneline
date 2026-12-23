@@ -7,6 +7,8 @@ name: CI
 #   android  cài và chơi thử APK bằng thao tác cảm ứng thật trên máy ảo Android nhiều phiên bản,
 #            thử cầu nối đăng nhập (app <-> trình duyệt hệ thống) bằng bản build dùng cấu hình giả
 #   ios      biên dịch app, UI test giữ/kéo thật + cầu nối đăng nhập trên iOS Simulator, build IPA chưa ký
+#   pwa      đóng gói bản web cài được (PWA), kiểm tra tĩnh, cài thật trên Chromium rồi chơi thử lúc mất mạng
+#   pages    (chỉ nhánh main, khi repo đã bật GitHub Pages) đưa gói PWA lên mạng để có link cài
 on:
   push:
     branches: [main, 'claude/**']
@@ -70,6 +72,103 @@ jobs:
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - name: Test web (logic game, bố cục, biên, hiệu năng, Rót Nước)
         run: BROWSER=${{ matrix.browser }} npm run test:web
+
+  pwa:
+    name: Gói PWA
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Dựng gói PWA từ mã nguồn + kiểm tra tĩnh
+        run: |
+          OUT="$PWD/out/pwa" SITE="$PWD/out/pwa/site" bash tools/build-pwa.sh
+          python3 tests/pwa/verify-pwa.py out/pwa/OneLine-*-pwa.zip
+      - name: Kiểm tra tĩnh gói PWA phát hành trong dist/
+        # gói trong dist/ phải giống hệt mã nguồn: sửa bản web xong mà quên dựng lại là báo lỗi ở đây
+        run: python3 tests/pwa/verify-pwa.py dist/OneLine-*-pwa.zip
+      - name: Cài thật trên Chromium, chơi thử lúc mất mạng (gói trong dist/)
+        run: PWA_ZIP="$(ls dist/OneLine-*-pwa.zip)" npm run test:pwa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OneLine-pwa
+          path: out/pwa/*.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pwa-test-output
+          path: tests/.out/pwa-*.png
+          include-hidden-files: true
+          if-no-files-found: ignore
+      - name: Gói trang web cho GitHub Pages (job "pages" dùng)
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: out/pwa/site
+
+  # GitHub Pages phải do chủ repo bật một lần: Settings -> Pages -> Source: "GitHub Actions". Chưa bật thì job dưới
+  # chỉ ghi một dòng nhắc và job "pages" được bỏ qua (không báo đỏ).
+  pages-check:
+    name: GitHub Pages đã bật chưa
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: read
+    outputs:
+      enabled: ${{ steps.look.outputs.enabled }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          kind="$(gh api "repos/${{ github.repository }}/pages" --jq .build_type 2>/dev/null || true)"
+          if [ "$kind" = workflow ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$kind" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::GitHub Pages đang lấy trang từ một nhánh. Muốn CI tự đưa gói PWA lên: Settings -> Pages -> Source chọn \"GitHub Actions\"."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Chưa bật GitHub Pages nên chưa có link cài PWA. Bật một lần: Settings -> Pages -> Source chọn \"GitHub Actions\", rồi chạy lại workflow này."
+          fi
+
+  pages:
+    name: Đưa PWA lên GitHub Pages
+    needs: [web, web-cross, pwa, pages-check]
+    if: needs.pages-check.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}cai-dat.html
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
+      - name: Trang cài đặt và game đã lên mạng
+        env:
+          SITE: ${{ steps.deploy.outputs.page_url }}
+        run: |
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            if curl -fsS "${SITE}cai-dat.html" | grep -q 'id="bInstall"' \
+               && curl -fsS "${SITE}manifest.webmanifest" | grep -q '"start_url"' \
+               && curl -fsS "${SITE}sw.js" | grep -q "addEventListener('fetch'" \
+               && curl -fsS "${SITE}index.html" | grep -q "var VERSION="; then
+              echo "Link cài PWA: ${SITE}cai-dat.html"
+              echo "### Link cài PWA: ${SITE}cai-dat.html" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Trang chưa lên (lần $i), chờ thêm…"; sleep 10
+          done
+          echo "::error::Đã deploy nhưng không đọc được trang tại ${SITE}"; exit 1
 
   apk:
     name: Build APK

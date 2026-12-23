@@ -8,8 +8,9 @@ Hành lang hẹp dần (±54px → ±12px), thỉnh thoảng có cửa thắt, t
 | Bản | Cài thế nào |
 |---|---|
 | **Android** | Tải [`dist/OneLine-1.6.apk`](dist/) → mở file → cho phép "Cài ứng dụng không rõ nguồn gốc". Android 7.0 trở lên |
-| **iPhone / iPad** | [`dist/OneLine-1.6-unsigned.ipa`](dist/) cài bằng Sideloadly / AltStore (xem mục iOS), hoặc mở trang web bằng **Safari** → Chia sẻ → **Thêm vào màn hình chính** |
-| **Máy tính / trình duyệt** | Mở `index.html`, hoặc đưa lên GitHub Pages / Firebase Hosting rồi vào link |
+| **iPhone / iPad** | [`dist/OneLine-1.6-unsigned.ipa`](dist/) cài bằng Sideloadly / AltStore (xem mục iOS), hoặc cài bản web (dòng dưới) — cách dễ nhất trên iPhone |
+| **Bản web cài được (PWA)** — mọi máy | Đưa gói [`dist/OneLine-1.6-pwa.zip`](dist/) lên mạng (xem mục PWA), mở trang `cai-dat.html` ở đó rồi bấm **Cài đặt**; trên iPhone: Chia sẻ → **Thêm vào Màn hình chính** |
+| **Máy tính / trình duyệt** | Mở `index.html` để chơi ngay, không cần cài |
 
 ## Nội dung repo
 
@@ -17,18 +18,20 @@ Hành lang hẹp dần (±54px → ±12px), thỉnh thoảng có cửa thắt, t
 index.html              game (một file, chạy offline)
 manifest.webmanifest    PWA: cài lên màn hình chính, chạy fullscreen
 sw.js                   service worker: chạy offline, tự cập nhật
+cai-dat.html            trang cài đặt của bản PWA (nút Cài đặt, hướng dẫn theo từng loại máy)
 icons/                  bộ icon 48 → 1024 px
 firebase-config.js      cấu hình Firebase (để null = chơi offline, không đăng nhập)
 lib/online.js           đăng nhập Google/Facebook + bảng xếp hạng (build từ src/online.js)
 login.html              trang cầu nối đăng nhập cho app Android/iOS
 privacy.html            chính sách quyền riêng tư + cách xoá dữ liệu
 firestore.rules         luật bảo vệ bảng xếp hạng
-dist/                   bộ cài: APK đã ký + IPA chưa ký
+dist/                   bộ cài: APK đã ký + IPA chưa ký + gói PWA (zip)
 android/                nguồn app Android (WebView) + build.sh
 ios/                    nguồn app iOS (WKWebView) + XcodeGen + build-ipa.sh
-tests/                  bộ test tự động (web, online, Android, iOS) + cấu hình giả cho test đăng nhập
+tools/                  build-online.sh (lớp online), build-pwa.sh (gói PWA)
+tests/                  bộ test tự động (web, online, PWA, Android, iOS) + cấu hình giả cho test đăng nhập
 extras/pour/            game phụ "Rót Nước" (Pour), một file HTML, mở là chơi
-.github/workflows/ci.yml  CI: test web, build APK, chạy trên máy ảo Android + iOS Simulator, build IPA
+.github/workflows/ci.yml  CI: test web, gói PWA, build APK, chạy trên máy ảo Android + iOS Simulator, build IPA
 ```
 
 ## Android
@@ -73,8 +76,48 @@ UI test trên iOS Simulator). Ba cách đưa lên máy:
    bash ios/build-ipa.sh                                    # hoặc build lại file IPA chưa ký
    bash tests/ios/run-ui-tests.sh                           # UI test trên Simulator
    ```
-3. **PWA (không cần gì thêm):** mở trang web của game bằng Safari → *Thêm vào màn hình chính*.
-   Chạy toàn màn hình, offline, có icon riêng, tự cập nhật.
+3. **PWA (không cần máy tính, không cần ký):** mở trang cài đặt của bản web bằng Safari → Chia sẻ →
+   *Thêm vào Màn hình chính*. Chạy toàn màn hình, offline, có icon riêng, tự cập nhật. Xem mục PWA ngay dưới.
+
+## PWA (bản web cài được)
+
+PWA **không cài bằng cách mở một tệp**: game phải nằm trên một địa chỉ web có HTTPS, người chơi mở địa chỉ đó rồi
+cài lên máy. `dist/OneLine-1.6-pwa.zip` là toàn bộ trang web của game, giải nén ra là đưa lên máy chủ được
+(đặt ở thư mục con cũng chạy). Trong gói có `HUONG-DAN.txt`.
+
+**Đưa lên mạng** — chọn một:
+
+- **GitHub Pages của chính repo này (CI làm hộ):** vào *Settings → Pages → Source* chọn **GitHub Actions** (làm một
+  lần). Từ đó mỗi lần nhánh `main` qua được test, CI tự đưa gói lên; link cài là
+  `https://<tên-tài-khoản>.github.io/<tên-repo>/cai-dat.html` (hiện trong phần tóm tắt của lượt CI). Chưa bật thì
+  CI chỉ ghi một dòng nhắc, không báo lỗi.
+- **Firebase Hosting:** `npx -y firebase-tools deploy --only hosting` (mục đăng nhập bên dưới) — cùng nội dung.
+  Nếu dùng đăng nhập Google / Facebook thì nên đặt ở đây: bản PWA đã cài đăng nhập bằng cách chuyển hướng, và nhiều
+  trình duyệt chỉ cho kiểu này chạy khi trang nằm cùng tên miền với Firebase.
+- **Nơi khác** (Netlify, Cloudflare Pages, máy chủ riêng…): giải nén gói rồi tải toàn bộ lên, giữ nguyên thư mục.
+
+**Cài lên máy:** mở `<địa chỉ>/cai-dat.html` trên máy cần cài. Trang tự nhận loại máy:
+
+| Máy | Cách cài |
+|---|---|
+| Android (Chrome, Edge, Samsung Internet) | bấm **Cài đặt** |
+| iPhone / iPad | Chia sẻ → **Thêm vào Màn hình chính** |
+| Máy tính (Chrome, Edge) | bấm **Cài đặt**; Safari trên Mac: Tệp → Thêm vào Dock |
+| Mở từ Facebook, Zalo, Messenger… | trang nhắc mở bằng Safari / Chrome (trình duyệt trong app không cài được) |
+
+Cài xong game mở như một ứng dụng, chạy toàn màn hình, chơi được khi không có mạng; đưa bản mới lên mạng thì máy
+đã cài tự nhận sau một hai lần mở game, không phải cài lại.
+
+Dựng lại gói và kiểm tra (chỉ cần python3; test cài thật cần thêm `npm install` + Chromium của Playwright):
+
+```bash
+bash tools/build-pwa.sh                                   # -> dist/OneLine-1.6-pwa.zip
+python3 tests/pwa/verify-pwa.py dist/OneLine-1.6-pwa.zip  # kiểm tra tĩnh: manifest, icon, service worker, đường dẫn
+npm run test:pwa                                          # Chromium: đánh giá "cài được", cài thật, chơi lúc mất mạng, gỡ
+```
+
+Thử trên máy tính mà chưa cần đưa lên mạng: giải nén gói, trong thư mục đó chạy `python3 -m http.server 8080` rồi mở
+`http://localhost:8080/cai-dat.html` bằng Chrome hoặc Edge (điện thoại thì bắt buộc phải có HTTPS).
 
 ## Đăng nhập Google / Facebook + bảng xếp hạng
 
@@ -132,10 +175,12 @@ npm run emulators                # chạy thử với Firebase Emulator, không 
 
 ```bash
 npm install && npx playwright install chromium
-npm test                 # web: logic game, cảm ứng thật (đa chạm, giữ lâu), bố cục, biên, fuzz, PWA, Rót Nước
+npm test                 # web: logic game, cảm ứng thật (đa chạm, giữ lâu), bố cục, biên, fuzz, PWA, trang cài đặt, Rót Nước
+npm run test:pwa         # gói PWA đặt ở thư mục con: Chromium đánh giá "cài được", cài thật, chơi lúc mất mạng, gỡ
 npm run test:online      # Firebase Emulator: luật Firestore, đăng nhập, bảng xếp hạng, xoá dữ liệu (cần Java 21)
 node tests/web/soak.js 10        # độ bền: bot chơi liên tục 10 phút, theo dõi bộ nhớ
 python3 tests/ios/verify-ipa.py dist/OneLine-1.6-unsigned.ipa   # kiểm tra tĩnh IPA (chạy được trên mọi hệ điều hành)
+python3 tests/pwa/verify-pwa.py dist/OneLine-1.6-pwa.zip        # kiểm tra tĩnh gói PWA
 bash tests/android/smoke.sh dist/OneLine-1.6.apk   # trên máy ảo / điện thoại Android đang nối adb
 bash tests/ios/run-ui-tests.sh                     # trên macOS: UI test trong iOS Simulator
 ```
@@ -149,7 +194,7 @@ bash tests/android/login.sh out/logintest/OneLine-1.6.apk    # Android; trên iO
 ```
 
 CI (`.github/workflows/ci.yml`) chạy tất cả mỗi lần push: test web + online trên Chromium, chạy lại phần test web
-trên Firefox và WebKit (nhân của Safari), build APK và kiểm tra tĩnh, **cài và chơi thử APK bằng thao tác cảm ứng
+trên Firefox và WebKit (nhân của Safari), **đóng gói PWA rồi cài thật trên Chromium**, build APK và kiểm tra tĩnh, **cài và chơi thử APK bằng thao tác cảm ứng
 thật trên máy ảo Android 7 / 11 / 15 / 16**, biên dịch app iOS, **UI test giữ / kéo thật trên iOS Simulator**
 (iPhone và iPad), thử cầu nối đăng nhập trên cả hai nền tảng và build IPA chưa ký.
 
