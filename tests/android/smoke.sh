@@ -97,11 +97,24 @@ LP="$(adb shell settings get secure long_press_timeout 2>/dev/null | tr -d '\r')
 case "$LP" in ''|*[!0-9]*) LP=500;; esac
 NEED=1300; [ $((LP + 400)) -gt $NEED ] && NEED=$((LP + 400))
 read -r JX JY <<<"$(pt 240 680)"
-adb shell input swipe "$JX" "$JY" "$JX" "$JY" 2000
-wait_log "over reason=" 1 10
+# Ghi mốc vào chính logcat của máy ngay trước và ngay sau lệnh giữ ngón: so được lúc lượt chơi kết thúc với lúc ngón tay
+# nhấc lên bằng cùng một đồng hồ. Thời gian game tự đếm (t=…) ngắn có hai nguyên nhân rất khác nhau:
+#   - hệ thống cắt ngang cú chạm (đúng thứ bài này phải bắt): lượt kết thúc SỚM hơn lúc nhấc ngón cả giây;
+#   - máy ảo chậm giao cú chạm đầu tiên cho trang (đã gặp trễ 1,4 giây trên máy ảo Android 16 lúc vừa mở app): game bắt
+#     đầu đếm muộn nhưng lượt vẫn kết thúc đúng lúc nhấc ngón -> không phải lỗi.
+adb shell "log -t oneline-test hold-start; input swipe $JX $JY $JX $JY 2000; log -t oneline-test hold-end" </dev/null
+wait_log "over reason=" 1 10; wait_raw 'oneline-test: hold-end' 10
 L="$(last 'over reason=')"; T="$(sed -n 's/.* t=\([0-9]*\).*/\1/p' <<<"$L")"
+read -r EARLY LATE <<<"$(python3 "$LIBDIR/holdcheck.py" "$OUT/logcat.txt" 2>/dev/null || echo '? ?')"
+HELD=0; NOTE="game đếm được ${T:-?} ms, cần >= $NEED ms (ngưỡng giữ lâu của máy $LP ms)"
+if [ "${T:-0}" -ge "$NEED" ]; then HELD=1
+elif [ "${EARLY:-?}" != '?' ] && [ "$EARLY" -le 1200 ]; then
+  HELD=1; NOTE="máy giao cú chạm cho game trễ nên game chỉ đếm được ${T:-?} ms, nhưng lượt kết thúc đúng lúc nhấc ngón (lệch $EARLY ms), không bị cắt giữa chừng"
+else NOTE="$NOTE; lượt kết thúc TRƯỚC lúc nhấc ngón ${EARLY:-?} ms"
+fi
 ok "A05 Giữ yên 2 giây trên nút tròn: không bị hệ thống cắt ngang (không menu giữ-lâu, không huỷ chạm)" \
-   "$(grep -q 'reason=lift' <<<"$L" && grep -q 'mode=stick' <<<"$L" && [ "${T:-0}" -ge "$NEED" ] && echo 1 || echo 0)" "$L (ngưỡng giữ lâu của máy $LP ms, cần >= $NEED ms)"
+   "$(grep -q 'reason=lift' <<<"$L" && grep -q 'mode=stick' <<<"$L" && [ "$HELD" = 1 ] && echo 1 || echo 0)" "$L — $NOTE"
+[ "$HELD" = 1 ] || python3 "$LIBDIR/holdcheck.py" "$OUT/logcat.txt" --why 2>/dev/null | sed 's/^/      /'
 sleep 1; shot 03-over-lift
 
 # ---------- kéo nút tròn sang phải: nhân vật phải đi theo và chạm tường ----------
