@@ -107,7 +107,9 @@ wait_log "over reason=" 1 10; wait_raw 'oneline-test: hold-end' 10
 L="$(last 'over reason=')"; T="$(sed -n 's/.* t=\([0-9]*\).*/\1/p' <<<"$L")"
 read -r EARLY LATE <<<"$(python3 "$LIBDIR/holdcheck.py" "$OUT/logcat.txt" 2>/dev/null || echo '? ?')"
 HELD=0; NOTE="game đếm được ${T:-?} ms, cần >= $NEED ms (ngưỡng giữ lâu của máy $LP ms)"
-if [ "${T:-0}" -ge "$NEED" ]; then HELD=1
+# luôn in số đo theo mốc logcat, để biết cách đo dự phòng này còn chạy được trên bản Android đang test ("?" = không ghi được mốc)
+MARK="theo mốc logcat: hết lượt trước mốc nhấc ngón ${EARLY:-?} ms, game nhận cú chạm sau mốc bắt đầu ${LATE:-?} ms"
+if [ "${T:-0}" -ge "$NEED" ]; then HELD=1; NOTE="$NOTE; $MARK"
 elif [ "${EARLY:-?}" != '?' ] && [ "$EARLY" -le 1200 ]; then
   HELD=1; NOTE="máy giao cú chạm cho game trễ nên game chỉ đếm được ${T:-?} ms, nhưng lượt kết thúc đúng lúc nhấc ngón (lệch $EARLY ms), không bị cắt giữa chừng"
 else NOTE="$NOTE; lượt kết thúc TRƯỚC lúc nhấc ngón ${EARLY:-?} ms"
