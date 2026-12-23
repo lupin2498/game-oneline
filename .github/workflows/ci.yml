@@ -107,6 +107,7 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
       - name: Gói trang web cho GitHub Pages (job "pages" dùng)
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
           path: out/pwa/site
@@ -127,16 +128,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          kind="$(gh api "repos/${{ github.repository }}/pages" --jq .build_type 2>/dev/null || true)"
+          # Chưa bật Pages thì API trả 404: gh thoát với mã lỗi (và in nguyên thông báo lỗi ra), nên phải xét mã thoát
+          if kind="$(gh api "repos/${{ github.repository }}/pages" --jq '.build_type // ""' 2>err.txt)"; then why=""; else kind=""; why="$(tr '\n' ' ' < err.txt)"; fi
+          enabled=false
           if [ "$kind" = workflow ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            enabled=true
           elif [ -n "$kind" ]; then
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
             echo "::warning::GitHub Pages đang lấy trang từ một nhánh. Muốn CI tự đưa gói PWA lên: Settings -> Pages -> Source chọn \"GitHub Actions\"."
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          elif grep -q "HTTP 404" <<<"$why"; then
             echo "::notice::Chưa bật GitHub Pages nên chưa có link cài PWA. Bật một lần: Settings -> Pages -> Source chọn \"GitHub Actions\", rồi chạy lại workflow này."
+          else
+            echo "::warning::Không đọc được trạng thái GitHub Pages ($why) nên chưa đưa gói PWA lên mạng."
           fi
+          echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
 
   pages:
     name: Đưa PWA lên GitHub Pages
