@@ -98,6 +98,13 @@
     <input id="link" class="hide" type="text" readonly aria-label="Link trang cài đặt">
   </section>
 
+  <section id="sNoHost" class="state hide">
+    <h2>Chưa cài được từ đây</h2>
+    <p class="how" id="whyFile">Bạn đang mở trang này từ một tệp trên máy. Bản web chỉ cài được khi game nằm trên một địa chỉ web có HTTPS: hãy đưa cả thư mục này lên mạng (xem <b>HUONG-DAN.txt</b>) rồi mở <b>cai-dat.html</b> ở địa chỉ đó.</p>
+    <p class="how" id="whyHttp">Địa chỉ này không dùng HTTPS nên trình duyệt không cho cài ứng dụng web. Hãy mở trang qua địa chỉ <b>https://</b> của game.</p>
+    <p class="note">Vẫn chơi thử được ngay trong trình duyệt bằng nút bên dưới.</p>
+  </section>
+
   <!-- Hiện sẵn để máy tắt JavaScript vẫn đọc được cách cài; script sẽ đổi sang khung phù hợp -->
   <section id="sManual" class="state">
     <h2>Cài bằng menu của trình duyệt</h2>
@@ -123,7 +130,7 @@
   'use strict';
   function $(id) { return document.getElementById(id); }
   var ua = navigator.userAgent || '';
-  var STATES = ['sWait', 'sInstall', 'sDone', 'sIos', 'sInApp', 'sManual'], cur = '';
+  var STATES = ['sWait', 'sInstall', 'sDone', 'sIos', 'sInApp', 'sNoHost', 'sManual'], cur = '';
   function show(id) {
     cur = id;
     for (var i = 0; i < STATES.length; i++) $(STATES[i]).className = 'state' + (STATES[i] === id ? '' : ' hide');
@@ -142,8 +149,11 @@
   var isAndroid = /Android/i.test(ua);
   // Trình duyệt nhúng trong app khác (Facebook, Messenger, Zalo, Instagram, TikTok, Line…; WebView của Android có "; wv)";
   // trên iOS trình duyệt nhúng không có chữ "Safari/"): không có chức năng cài ứng dụng web
-  var inApp = /FBAN|FBAV|FB_IAB|Instagram|Zalo|MicroMessenger|Line\/|TikTok|musical_ly|Bytedance|Snapchat|; wv\)/i.test(ua) ||
-              (isIOS && !/Safari\//.test(ua));
+  var inApp = /FBAN|FBAV|FB_IAB|Instagram|Zalo|MicroMessenger|TikTok|musical_ly|Bytedance|Snapchat|; wv\)/i.test(ua) ||
+              / Line\//.test(ua) || (isIOS && !/Safari\//.test(ua));
+  // Ứng dụng web chỉ cài được từ một địa chỉ an toàn (https, hoặc localhost khi thử trên máy tính): mở từ tệp trên máy
+  // hay qua http thường thì trình duyệt không cho cài, và không trình duyệt nào báo lý do cho người dùng
+  var noHost = location.protocol === 'file:' ? 'whyFile' : (window.isSecureContext === false ? 'whyHttp' : '');
   document.documentElement.className = isAndroid ? 'android' : (isIOS ? 'ios' : 'desktop');
 
   // Lưu sẵn game để vừa cài xong đã chơi được khi không có mạng
@@ -156,7 +166,7 @@
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
     deferred = e; bInstall.disabled = false;
-    if (!inApp && cur !== 'sDone') show('sInstall');
+    if (!inApp && !noHost && cur !== 'sDone') show('sInstall');
   });
   window.addEventListener('appinstalled', function () { deferred = null; show('sDone'); });
   bInstall.addEventListener('click', function () {
@@ -183,7 +193,8 @@
     else byHand();
   });
 
-  if (inApp) show('sInApp');
+  if (noHost) { $(noHost === 'whyFile' ? 'whyHttp' : 'whyFile').className = 'how hide'; show('sNoHost'); }
+  else if (inApp) show('sInApp');
   else if (isIOS) show('sIos');
   else if (!('onbeforeinstallprompt' in window)) show('sManual');      // Firefox, Safari trên Mac…: cài bằng menu
   else {

@@ -61,6 +61,7 @@ const asInstalledApp = function () {              // app đã cài: trình duy�
     return { matches: true, media: q, addListener: function () {}, removeListener: function () {}, addEventListener: function () {}, removeEventListener: function () {} };
   };
 };
+const insecure = function () { Object.defineProperty(window, 'isSecureContext', { configurable: true, get: function () { return false; } }); };
 const iosHomeScreen = function () { Object.defineProperty(Navigator.prototype, 'standalone', { configurable: true, get: function () { return true; } }); };
 
 H.main('Trang cài đặt PWA', async function (t, cleanup) {
@@ -69,13 +70,13 @@ H.main('Trang cài đặt PWA', async function (t, cleanup) {
   const INSTALL = srv.url + '/cai-dat.html', START = srv.url + '/index.html';
 
   // open(ua, [đoạn chạy trước, ...], tuỳ chọn) -> trang cài đặt đã mở; p._logs = lần lượt các khung trang đã chuyển qua
-  const open = async function (ua, inits, opts) {
+  const open = async function (ua, inits, opts, url) {
     const c = await browser.newContext(Object.assign({ viewport: { width: 390, height: 844 }, userAgent: ua, serviceWorkers: 'block' }, opts || {}));
     const p = await c.newPage(); p._errs = []; p._logs = [];
     p.on('pageerror', function (e) { p._errs.push(e.message); });
     p.on('console', function (m) { if (m.text().indexOf('[oneline] install state=') === 0) p._logs.push(m.text().slice(24)); });
     for (const init of inits || []) { if (Array.isArray(init)) await p.addInitScript(init[0], init[1]); else await p.addInitScript(init); }
-    await p.goto(INSTALL);
+    await p.goto(url || INSTALL);
     return p;
   };
   // Chờ tới khi một khung của trang hiện ra (không dùng khoảng chờ cố định: máy CI chậm bất thường cũng không sai kết quả)
@@ -182,6 +183,21 @@ H.main('Trang cài đặt PWA', async function (t, cleanup) {
   await p.waitForURL(START, { timeout: 10000 }).catch(function () {});
   t.ok('IP16 Mở trang cài đặt từ app đã cài (Android / máy tính và iPhone): tự vào thẳng game', viaAndroid === START && p.url() === START,
     viaAndroid.replace(srv.url, '') + ' | ' + p.url().replace(srv.url, ''));
+  await done(p);
+
+  // ---------- mở sai chỗ: từ tệp trên máy (giải nén gói rồi bấm đúp), hoặc qua địa chỉ không có HTTPS ----------
+  const seenWhy = function () { return ['whyFile', 'whyHttp'].filter(function (id) { return getComputedStyle(document.getElementById(id)).display !== 'none'; }).join(); };
+  p = await open(UA.desktop, [hasInstallEvent], null, 'file://' + path.join(H.ROOT, 'cai-dat.html'));
+  let why = '';
+  await check('IP20 Mở trang cài đặt từ tệp trên máy (file://): nói rõ chưa cài được, phải đưa lên mạng', p, 'sNoHost', function () { return true; });
+  why = await p.evaluate(seenWhy);
+  await p.click('#aPlay'); await p.waitForSelector('#bStart', { timeout: 15000 }).catch(function () {});
+  t.ok('IP21 …và chỉ đúng lý do (mở từ tệp); nút "Chơi ngay" vẫn mở được game từ tệp', why === 'whyFile' && /^file:.*\/index\.html$/.test(p.url()) && await p.locator('#bStart').isVisible(), why + ' | ' + p.url().replace(H.ROOT, ''));
+  await done(p);
+  p = await open(UA.android, [hasInstallEvent, insecure]);
+  await check('IP22 Mở qua địa chỉ không có HTTPS: nói rõ trình duyệt không cho cài, cần địa chỉ https', p, 'sNoHost', function () { return true; });
+  why = await p.evaluate(seenWhy);
+  t.ok('IP23 …và chỉ đúng lý do (không có HTTPS)', why === 'whyHttp', why);
   await done(p);
 
   // ---------- tắt JavaScript; link vào game ----------

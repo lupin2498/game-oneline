@@ -145,7 +145,7 @@ def main():
     # ---- trang cài đặt ----
     page = text['cai-dat.html']
     need = ['rel="manifest" href="manifest.webmanifest"', "addEventListener('beforeinstallprompt'", "addEventListener('appinstalled'",
-            '.prompt()', "register('sw.js')", 'id="bInstall"', 'id="sIos"', 'id="sInApp"', 'id="sManual"', 'href="index.html"',
+            '.prompt()', "register('sw.js')", 'id="bInstall"', 'id="sIos"', 'id="sInApp"', 'id="sNoHost"', 'id="sManual"', 'href="index.html"',
             'apple-mobile-web-app-capable', 'rel="apple-touch-icon"']
     lack = [n for n in need if n not in page]
     game = text['index.html']
